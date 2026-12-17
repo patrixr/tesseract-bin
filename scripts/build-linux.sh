@@ -11,8 +11,8 @@ NPROC=$(nproc)
 
 apk add --no-progress --no-cache \
   build-base autoconf automake libtool pkgconfig \
-  zlib-static libpng-static giflib-static tiff-static \
-  libjpeg-turbo-static webp-static zstd-static \
+  zlib-static libpng-static giflib-static \
+  libjpeg-turbo-static libwebp-static \
   curl ca-certificates bash
 mkdir -p "$WORK" "$OUT" "$PREFIX"
 
@@ -21,11 +21,22 @@ fetch() { # fetch <url> [name]
   curl -fsSL --retry 3 -o "$WORK/$name" "$url"
   echo "fetched $name"
 }
+# ── libtiff (no static package in alpine — build it) ──────────────────
+TIFF_VERSION=4.7.0
+fetch "https://download.osgeo.org/libtiff/tiff-${TIFF_VERSION}.tar.gz"
+tar -C "$WORK" -xzf "$WORK/tiff-${TIFF_VERSION}.tar.gz"
+cd "$WORK/tiff-${TIFF_VERSION}"
+./configure --prefix="$PREFIX" --disable-shared --enable-static \
+  --disable-lzma --disable-zstd --disable-webp --disable-jbig
+make -j"$NPROC"
+make install
+
 # ── leptonica (static) ────────────────────────────────────────────────
 fetch "https://github.com/DanBloomberg/leptonica/releases/download/${LEPTONICA_VERSION}/leptonica-${LEPTONICA_VERSION}.tar.gz"
 tar -C "$WORK" -xzf "$WORK/leptonica-${LEPTONICA_VERSION}.tar.gz"
 cd "$WORK/leptonica-${LEPTONICA_VERSION}"
-./configure --prefix="$PREFIX" --disable-shared --enable-static
+CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib" \
+  ./configure --prefix="$PREFIX" --disable-shared --enable-static
 make -j"$NPROC"
 make install
 
@@ -35,6 +46,7 @@ tar -C "$WORK" -xzf "$WORK/tesseract.tar.gz"
 cd "$WORK/tesseract-${TESSERACT_VERSION}"
 ./autogen.sh
 PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
+CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib" \
   ./configure --prefix="$PREFIX" --disable-shared --enable-static \
     --disable-doc
 LDFLAGS="-static" make -j"$NPROC" -C src/api tesseract
