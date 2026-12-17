@@ -51,6 +51,11 @@ jobs:
 
       - name: Attest
         uses: actions/attest-build-provenance@v1
+        # Provenance is a bonus, not a gate: it needs the repo's
+        # "allow GitHub Actions to create and verify attestations"
+        # setting. Until that's on, a missing attestation warns —
+        # it never blocks a release.
+        continue-on-error: true
         with:
           subject-path: dist/*
 
