@@ -59,8 +59,12 @@ fetch "https://www.ijg.org/files/jpegsrc.v${JPEG_VERSION}.tar.gz" jpeg.tar.gz
 build_autoconf "jpeg.tar.gz" "jpeg-${JPEG_VERSION}"
 
 # ── giflib (sourceforge's "download" endpoint redirects to a mirror) ──
+# 5.2.x ships a plain Makefile, not autotools: PREFIX + make.
 fetch "https://sourceforge.net/projects/giflib/files/giflib-${GIFLIB_VERSION}.tar.gz/download" giflib.tar.gz
-build_autoconf "giflib.tar.gz" "giflib-${GIFLIB_VERSION}"
+tar -C "$WORK" -xzf "$WORK/giflib.tar.gz"
+cd "$WORK/giflib-${GIFLIB_VERSION}"
+make -j"$NPROC" PREFIX="$PREFIX"
+make install PREFIX="$PREFIX"
 
 # ── libtiff (needs zlib + jpeg from the prefix) ───────────────────────
 fetch "https://download.osgeo.org/libtiff/tiff-${TIFF_VERSION}.tar.gz"
