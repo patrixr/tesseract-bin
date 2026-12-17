@@ -95,7 +95,7 @@ ls "$BUNDLE/tessdata" | wc -l | xargs -I{} echo "{} language packs bundled"
 curl -fsSL -o "$BUNDLE/LICENSES/tesseract-apache-2.0.txt" \
   https://raw.githubusercontent.com/tesseract-ocr/tesseract/${TESSERACT_VERSION}/LICENSE
 curl -fsSL -o "$BUNDLE/LICENSES/leptonica-apache-2.0.txt" \
-  https://raw.githubusercontent.com/DanBloomberg/leptonica/${LEPTONICA_VERSION}/LICENSE
+  https://raw.githubusercontent.com/DanBloomberg/leptonica/${LEPTONICA_VERSION}/leptonica-license.txt
 
 tar -C "$OUT" -czf "$BUNDLE.tar.gz" "$(basename "$BUNDLE")"
 cd "$OUT" && sha256sum "$(basename "$BUNDLE").tar.gz" > "$(basename "$BUNDLE").tar.gz.sha256"
