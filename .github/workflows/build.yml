@@ -1,0 +1,74 @@
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      tesseract_version:
+        description: tesseract version to build
+        default: "5.5.0"
+      leptonica_version:
+        description: leptonica version to build
+        default: "1.85.0"
+      publish_release:
+        description: publish a release after the build
+        type: boolean
+        default: false
+      release_tag:
+        description: release tag when publishing (e.g. v5.5.0_1)
+        default: ""
+
+permissions:
+  contents: write # attach release assets
+  id-token: write # artifact attestations
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container: alpine:3.20
+    env:
+      TESSERACT_VERSION: ${{ inputs.tesseract_version || '5.5.0' }}
+      LEPTONICA_VERSION: ${{ inputs.leptonica_version || '1.85.0' }}
+    steps:
+      # alpine has no glibc: the runner's bundled node won't start
+      # until a musl-compatible one is installed.
+      - run: apk add --no-progress --no-cache nodejs git bash curl
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: ./scripts/build-linux.sh
+
+      - name: Attest
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-path: /tmp/out/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tesseract-${{ matrix.arch }}-linux
+          path: |
+            /tmp/out/*.tar.gz
+            /tmp/out/*.tar.gz.sha256
+          if-no-files-found: error
+
+  release:
+    needs: [linux]
+    runs-on: ubuntu-24.04
+    if: ${{ inputs.publish_release }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          files: dist/*
+          fail_on_unmatched_files: true

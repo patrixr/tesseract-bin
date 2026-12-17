@@ -1,0 +1,71 @@
+#!/bin/bash
+# Build a fully static tesseract (musl) inside an Alpine container.
+# Runs natively on the matching architecture — no cross toolchain.
+# Expects the versions as env: TESSERACT_VERSION, LEPTONICA_VERSION.
+set -euo pipefail
+
+PREFIX=/opt/prefix
+WORK=/tmp/build
+OUT=${OUT:-/tmp/out}
+NPROC=$(nproc)
+
+apk add --no-progress --no-cache \
+  build-base autoconf automake libtool pkgconfig \
+  zlib-static libpng-static giflib-static tiff-static \
+  libjpeg-turbo-static webp-static zstd-static \
+  curl ca-certificates bash
+
+mkdir -p "$WORK" "$OUT" "$PREFIX"
+
+fetch() { # fetch <url> [name]
+  local url=$1 name=${2:-$(basename "$1")}
+  curl -fsSL --retry 3 -o "$WORK/$name" "$url"
+  echo "fetched $name"
+}
+
+# ── leptonica (static) ────────────────────────────────────────────────
+fetch "https://github.com/DanBloomberg/leptonica/releases/download/${LEPTONICA_VERSION}/leptonica-${LEPTONICA_VERSION}.tar.gz"
+tar -C "$WORK" -xzf "$WORK/leptonica-${LEPTONICA_VERSION}.tar.gz"
+cd "$WORK/leptonica-${LEPTONICA_VERSION}"
+./configure --prefix="$PREFIX" --disable-shared --enable-static
+make -j"$NPROC"
+make install
+
+# ── tesseract (static, against the static leptonica) ──────────────────
+fetch "https://github.com/tesseract-ocr/tesseract/archive/refs/tags/${TESSERACT_VERSION}.tar.gz" tesseract.tar.gz
+tar -C "$WORK" -xzf "$WORK/tesseract.tar.gz"
+cd "$WORK/tesseract-${TESSERACT_VERSION}"
+./autogen.sh
+PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
+  ./configure --prefix="$PREFIX" --disable-shared --enable-static \
+    --disable-doc
+LDFLAGS="-static" make -j"$NPROC" -C src/api tesseract
+
+# ── assemble the bundle ───────────────────────────────────────────────
+BUNDLE="$OUT/tesseract-${TESSERACT_VERSION}-$(uname -m)-linux"
+mkdir -p "$BUNDLE/bin" "$BUNDLE/tessdata" "$BUNDLE/LICENSES"
+cp "$WORK/tesseract-${TESSERACT_VERSION}/src/api/tesseract" "$BUNDLE/bin/"
+chmod +x "$BUNDLE/bin/tesseract"
+# The binary must prove its independence before we ship it: not a
+# dynamic-linked artifact, and it runs.
+if ldd "$BUNDLE/bin/tesseract" 2>&1 | grep -qi "not a dynamic executable"; then
+  echo "binary is fully static"
+else
+  echo "WARNING: binary is not fully static" >&2
+  ldd "$BUNDLE/bin/tesseract" || true
+  exit 1
+fi
+"$BUNDLE/bin/tesseract" --version
+
+fetch "https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata"
+cp "$WORK/eng.traineddata" "$BUNDLE/tessdata/"
+
+curl -fsSL -o "$BUNDLE/LICENSES/tesseract-apache-2.0.txt" \
+  https://raw.githubusercontent.com/tesseract-ocr/tesseract/${TESSERACT_VERSION}/LICENSE
+curl -fsSL -o "$BUNDLE/LICENSES/leptonica-apache-2.0.txt" \
+  https://raw.githubusercontent.com/DanBloomberg/leptonica/${LEPTONICA_VERSION}/LICENSE
+
+tar -C "$OUT" -czf "$BUNDLE.tar.gz" "$(basename "$BUNDLE")"
+cd "$OUT" && sha256sum "$(basename "$BUNDLE").tar.gz" > "$(basename "$BUNDLE").tar.gz.sha256"
+
+echo "── done: $BUNDLE.tar.gz ──"
