@@ -20,9 +20,15 @@ Each tarball contains:
 
 ```
 bin/tesseract          # the binary
-tessdata/eng.traineddata
+tessdata/              # language packs (see LANGS in the workflow)
 LICENSES/              # upstream licenses (tesseract, leptonica)
 ```
+
+Bundled languages cover the world's most common scripts: english,
+simplified + traditional Chinese (Cantonese has no official
+tessdata — `chi_tra` is the closest coverage), japanese, korean,
+spanish, french, german, portuguese, italian, russian, arabic,
+hindi, vietnamese, thai, dutch, polish, turkish, ukrainian.
 
 Every asset has a sibling `.tar.gz.sha256` (sha256sum format), and every
 release carries a build-provenance attestation.

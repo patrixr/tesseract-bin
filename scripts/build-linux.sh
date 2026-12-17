@@ -21,7 +21,6 @@ fetch() { # fetch <url> [name]
   curl -fsSL --retry 3 -o "$WORK/$name" "$url"
   echo "fetched $name"
 }
-
 # ── leptonica (static) ────────────────────────────────────────────────
 fetch "https://github.com/DanBloomberg/leptonica/releases/download/${LEPTONICA_VERSION}/leptonica-${LEPTONICA_VERSION}.tar.gz"
 tar -C "$WORK" -xzf "$WORK/leptonica-${LEPTONICA_VERSION}.tar.gz"
@@ -56,8 +55,14 @@ else
 fi
 "$BUNDLE/bin/tesseract" --version
 
-fetch "https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata"
-cp "$WORK/eng.traineddata" "$BUNDLE/tessdata/"
+# Bundled languages: every one must land — a missing pack is a broken
+# release, not a warning.
+for lang in ${LANGS:-eng}; do
+  [ -s "$BUNDLE/tessdata/$lang.traineddata" ] && continue
+  fetch "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$lang.traineddata"
+  cp "$WORK/$lang.traineddata" "$BUNDLE/tessdata/"
+done
+ls "$BUNDLE/tessdata" | wc -l | xargs -I{} echo "{} language packs bundled"
 
 curl -fsSL -o "$BUNDLE/LICENSES/tesseract-apache-2.0.txt" \
   https://raw.githubusercontent.com/tesseract-ocr/tesseract/${TESSERACT_VERSION}/LICENSE

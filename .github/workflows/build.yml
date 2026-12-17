@@ -21,6 +21,9 @@ permissions:
 env:
   TESSERACT_VERSION: ${{ inputs.tesseract_version || '5.5.0' }}
   LEPTONICA_VERSION: ${{ inputs.leptonica_version || '1.85.0' }}
+  # Bundled languages (tessdata_fast). Cantonese has no official
+  # traineddata; chi_tra is the closest coverage.
+  LANGS: eng chi_sim chi_tra jpn kor spa fra deu por ita rus ara hin vie tha nld pol tur ukr
 
 jobs:
   linux:
@@ -43,8 +46,8 @@ jobs:
         run: |
           docker run --rm \
             -v "$PWD:/src" -v "$PWD/dist:/out" \
-            -e TESSERACT_VERSION -e LEPTONICA_VERSION -e OUT=/out \
-            alpine:3.20 bash /src/scripts/build-linux.sh
+            -e TESSERACT_VERSION -e LEPTONICA_VERSION -e LANGS -e OUT=/out \
+            alpine:3.20 sh -c "apk add --no-progress --no-cache bash >/dev/null && bash /src/scripts/build-linux.sh"
 
       - name: Attest
         uses: actions/attest-build-provenance@v1
