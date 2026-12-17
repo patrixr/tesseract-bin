@@ -13,13 +13,14 @@ on:
         description: publish a release after the build
         type: boolean
         default: false
-      release_tag:
-        description: release tag when publishing (e.g. v5.5.0_1)
-        default: ""
 
 permissions:
   contents: write # attach release assets
   id-token: write # artifact attestations
+
+env:
+  TESSERACT_VERSION: ${{ inputs.tesseract_version || '5.5.0' }}
+  LEPTONICA_VERSION: ${{ inputs.leptonica_version || '1.85.0' }}
 
 jobs:
   linux:
@@ -32,30 +33,28 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
-    container: alpine:3.20
-    env:
-      TESSERACT_VERSION: ${{ inputs.tesseract_version || '5.5.0' }}
-      LEPTONICA_VERSION: ${{ inputs.leptonica_version || '1.85.0' }}
     steps:
-      # alpine has no glibc: the runner's bundled node won't start
-      # until a musl-compatible one is installed.
-      - run: apk add --no-progress --no-cache nodejs git bash curl
       - uses: actions/checkout@v4
 
+      # The build runs inside Alpine/musl for a fully static binary;
+      # the actions stay on the host (JS actions don't run in Alpine
+      # containers on arm runners).
       - name: Build
-        run: ./scripts/build-linux.sh
+        run: |
+          docker run --rm \
+            -v "$PWD:/src" -v "$PWD/dist:/out" \
+            -e TESSERACT_VERSION -e LEPTONICA_VERSION -e OUT=/out \
+            alpine:3.20 bash /src/scripts/build-linux.sh
 
       - name: Attest
         uses: actions/attest-build-provenance@v1
         with:
-          subject-path: /tmp/out/*
+          subject-path: dist/*
 
       - uses: actions/upload-artifact@v4
         with:
           name: tesseract-${{ matrix.arch }}-linux
-          path: |
-            /tmp/out/*.tar.gz
-            /tmp/out/*.tar.gz.sha256
+          path: dist/*
           if-no-files-found: error
 
   release:
@@ -69,6 +68,10 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag }}
+          # Release tags mirror the tesseract version they build:
+          # one release per version, never rebuilt (checksums stay
+          # valid forever; pipeline changes need a new build of the
+          # next version).
+          tag_name: v${{ inputs.tesseract_version || '5.5.0' }}
           files: dist/*
           fail_on_unmatched_files: true

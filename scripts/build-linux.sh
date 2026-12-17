@@ -14,7 +14,6 @@ apk add --no-progress --no-cache \
   zlib-static libpng-static giflib-static tiff-static \
   libjpeg-turbo-static webp-static zstd-static \
   curl ca-certificates bash
-
 mkdir -p "$WORK" "$OUT" "$PREFIX"
 
 fetch() { # fetch <url> [name]
