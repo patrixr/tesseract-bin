@@ -51,7 +51,8 @@ make install
 
 # ── libpng ────────────────────────────────────────────────────────────
 fetch "https://download.sourceforge.net/libpng/libpng-${LIBPNG_VERSION}.tar.gz"
-build_autoconf "libpng-${LIBPNG_VERSION}.tar.gz" "libpng-${LIBPNG_VERSION}"
+build_autoconf "libpng-${LIBPNG_VERSION}.tar.gz" "libpng-${LIBPNG_VERSION}" \
+  CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib"
 
 # ── libjpeg (the reference implementation; plain C, no cmake/nasm) ────
 fetch "https://www.ijg.org/files/jpegsrc.v${JPEG_VERSION}.tar.gz" jpeg.tar.gz
@@ -64,6 +65,7 @@ build_autoconf "giflib.tar.gz" "giflib-${GIFLIB_VERSION}"
 # ── libtiff (needs zlib + jpeg from the prefix) ───────────────────────
 fetch "https://download.osgeo.org/libtiff/tiff-${TIFF_VERSION}.tar.gz"
 build_autoconf "tiff-${TIFF_VERSION}.tar.gz" "tiff-${TIFF_VERSION}" \
+  CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib" \
   --disable-lzma --disable-zstd --disable-webp --disable-jbig
 
 # ── leptonica (static) ────────────────────────────────────────────────
