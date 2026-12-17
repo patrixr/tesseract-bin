@@ -42,6 +42,7 @@ build_autoconf() { # build_autoconf <srcdir> [extra configure args...]
 
 # ── zlib (base for png and tiff) ──────────────────────────────────────
 fetch "https://github.com/madler/zlib/releases/download/v${ZLIB_VERSION}/zlib-${ZLIB_VERSION}.tar.gz"
+tar -C "$WORK" -xzf "$WORK/zlib-${ZLIB_VERSION}.tar.gz"
 cd "$WORK/zlib-${ZLIB_VERSION}"
 ./configure --static --prefix="$PREFIX"
 make -j"$NPROC"
