@@ -32,8 +32,9 @@ fetch() { # fetch <url> [name]
   echo "fetched $name"
 }
 
-build_autoconf() { # build_autoconf <srcdir> [extra configure args...]
-  local dir=$1; shift
+build_autoconf() { # build_autoconf <archive> <srcdir> [extra configure args...]
+  local archive=$1 dir=$2; shift 2
+  tar -C "$WORK" -xzf "$WORK/$archive"
   cd "$WORK/$dir"
   ./configure --prefix="$PREFIX" --disable-shared --enable-static "$@"
   make -j"$NPROC"
@@ -50,26 +51,24 @@ make install
 
 # ── libpng ────────────────────────────────────────────────────────────
 fetch "https://download.sourceforge.net/libpng/libpng-${LIBPNG_VERSION}.tar.gz"
-build_autoconf "libpng-${LIBPNG_VERSION}"
+build_autoconf "libpng-${LIBPNG_VERSION}.tar.gz" "libpng-${LIBPNG_VERSION}"
 
 # ── libjpeg (the reference implementation; plain C, no cmake/nasm) ────
 fetch "https://www.ijg.org/files/jpegsrc.v${JPEG_VERSION}.tar.gz" jpeg.tar.gz
-tar -C "$WORK" -xzf "$WORK/jpeg.tar.gz"
-build_autoconf "jpeg-${JPEG_VERSION}"
+build_autoconf "jpeg.tar.gz" "jpeg-${JPEG_VERSION}"
 
 # ── giflib (sourceforge's "download" endpoint redirects to a mirror) ──
 fetch "https://sourceforge.net/projects/giflib/files/giflib-${GIFLIB_VERSION}.tar.gz/download" giflib.tar.gz
-tar -C "$WORK" -xzf "$WORK/giflib.tar.gz"
-build_autoconf "giflib-${GIFLIB_VERSION}"
+build_autoconf "giflib.tar.gz" "giflib-${GIFLIB_VERSION}"
 
 # ── libtiff (needs zlib + jpeg from the prefix) ───────────────────────
 fetch "https://download.osgeo.org/libtiff/tiff-${TIFF_VERSION}.tar.gz"
-build_autoconf "tiff-${TIFF_VERSION}" \
+build_autoconf "tiff-${TIFF_VERSION}.tar.gz" "tiff-${TIFF_VERSION}" \
   --disable-lzma --disable-zstd --disable-webp --disable-jbig
 
 # ── leptonica (static) ────────────────────────────────────────────────
 fetch "https://github.com/DanBloomberg/leptonica/releases/download/${LEPTONICA_VERSION}/leptonica-${LEPTONICA_VERSION}.tar.gz"
-build_autoconf "leptonica-${LEPTONICA_VERSION}" \
+build_autoconf "leptonica-${LEPTONICA_VERSION}.tar.gz" "leptonica-${LEPTONICA_VERSION}" \
   PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
   CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib"
 
