@@ -57,7 +57,6 @@ same commit.
 
 ## Why this repo exists
 
-[tronicapps](https://github.com/patrixr/tronicapps) installs tesseract at
-runtime (opt-in, checksum-verified) instead of requiring it at boot. That
-needs a trustworthy, permanent, checksum-stable download URL for static
-binaries on every target arch — this is it.
+Runtime-installed OCR (opt-in, checksum-verified) needs a trustworthy,
+permanent, checksum-stable download URL for static binaries on every
+target arch — this is it.

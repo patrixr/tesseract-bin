@@ -48,8 +48,8 @@ cd "$WORK/tesseract-${TESSERACT_VERSION}"
 PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
 CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib" \
   ./configure --prefix="$PREFIX" --disable-shared --enable-static \
-    --disable-doc
-LDFLAGS="-static" make -j"$NPROC" -C src/api tesseract
+    --disable-doc --disable-training-tools
+LDFLAGS="-static" make -j"$NPROC"
 
 # ── assemble the bundle ───────────────────────────────────────────────
 BUNDLE="$OUT/tesseract-${TESSERACT_VERSION}-$(uname -m)-linux"
