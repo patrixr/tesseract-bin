@@ -63,8 +63,10 @@ build_autoconf "jpeg.tar.gz" "jpeg-${JPEG_VERSION}"
 fetch "https://sourceforge.net/projects/giflib/files/giflib-${GIFLIB_VERSION}.tar.gz/download" giflib.tar.gz
 tar -C "$WORK" -xzf "$WORK/giflib.tar.gz"
 cd "$WORK/giflib-${GIFLIB_VERSION}"
-make -j"$NPROC" PREFIX="$PREFIX"
-make install PREFIX="$PREFIX"
+# The default target regenerates the project logo via ImageMagick —
+# build and install only the libraries.
+make -j"$NPROC" PREFIX="$PREFIX" libgif.a libutil.a
+make install-lib PREFIX="$PREFIX"
 
 # ── libtiff (needs zlib + jpeg from the prefix) ───────────────────────
 fetch "https://download.osgeo.org/libtiff/tiff-${TIFF_VERSION}.tar.gz"
