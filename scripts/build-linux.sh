@@ -46,15 +46,15 @@ tar -C "$WORK" -xzf "$WORK/tesseract.tar.gz"
 cd "$WORK/tesseract-${TESSERACT_VERSION}"
 ./autogen.sh
 # Static at configure time — libtool records the flags into every
-# link probe, so the final binary inherits them (a make-time override
-# reaches neither the probes nor libtool's mode selection). OpenMP is
-# disabled: it drags in libgomp, which has no static package here.
-# -static-libstdc++/-static-libgcc keep the C++ runtime in the binary.
-LDFLAGS="-static -static-libstdc++ -static-libgcc" \
+# link probe, so the final binary inherits them. -all-static is
+# libtool's "no shared libraries at all, libc included" (plain
+# -static gets dropped for program links); OpenMP is disabled: it
+# drags in libgomp, which has no static package here.
+LDFLAGS="-all-static -static-libstdc++ -static-libgcc" \
 PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
 CPPFLAGS="-I$PREFIX/include" \
   ./configure --prefix="$PREFIX" --disable-shared --enable-static \
-    --disable-doc --disable-training-tools --disable-openmp
+    --disable-doc --disable-openmp
 make -j"$NPROC"
 
 # ── assemble the bundle ───────────────────────────────────────────────
