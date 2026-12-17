@@ -1,6 +1,12 @@
 #!/bin/bash
 # Build a fully static tesseract (musl) inside an Alpine container.
 # Runs natively on the matching architecture — no cross toolchain.
+#
+# Every imaging dependency is built from source into one prefix,
+# static-only: alpine's -static packages carry the archive but not
+# the headers, so system-probe-based formats get silently disabled
+# (leptonica "function not present" at scan time). Source builds make
+# the format support visible and deterministic.
 # Expects the versions as env: TESSERACT_VERSION, LEPTONICA_VERSION.
 set -euo pipefail
 
@@ -8,12 +14,16 @@ PREFIX=/opt/prefix
 WORK=/tmp/build
 OUT=${OUT:-/tmp/out}
 NPROC=$(nproc)
+ZLIB_VERSION=1.3.1
+LIBPNG_VERSION=1.6.44
+JPEG_VERSION=9f
+GIFLIB_VERSION=5.2.2
+TIFF_VERSION=4.7.0
 
 apk add --no-progress --no-cache \
   build-base autoconf automake libtool pkgconfig \
-  zlib-static libpng-static giflib-static \
-  libjpeg-turbo-static libwebp-static \
   curl ca-certificates bash file
+
 mkdir -p "$WORK" "$OUT" "$PREFIX"
 
 fetch() { # fetch <url> [name]
@@ -21,24 +31,45 @@ fetch() { # fetch <url> [name]
   curl -fsSL --retry 3 -o "$WORK/$name" "$url"
   echo "fetched $name"
 }
-# ── libtiff (no static package in alpine — build it) ──────────────────
-TIFF_VERSION=4.7.0
-fetch "https://download.osgeo.org/libtiff/tiff-${TIFF_VERSION}.tar.gz"
-tar -C "$WORK" -xzf "$WORK/tiff-${TIFF_VERSION}.tar.gz"
-cd "$WORK/tiff-${TIFF_VERSION}"
-./configure --prefix="$PREFIX" --disable-shared --enable-static \
-  --disable-lzma --disable-zstd --disable-webp --disable-jbig
+
+build_autoconf() { # build_autoconf <srcdir> [extra configure args...]
+  local dir=$1; shift
+  cd "$WORK/$dir"
+  ./configure --prefix="$PREFIX" --disable-shared --enable-static "$@"
+  make -j"$NPROC"
+  make install
+}
+
+# ── zlib (base for png and tiff) ──────────────────────────────────────
+fetch "https://zlib.net/zlib-${ZLIB_VERSION}.tar.gz"
+cd "$WORK/zlib-${ZLIB_VERSION}"
+./configure --static --prefix="$PREFIX"
 make -j"$NPROC"
 make install
 
+# ── libpng ────────────────────────────────────────────────────────────
+fetch "https://download.sourceforge.net/libpng/libpng-${LIBPNG_VERSION}.tar.gz"
+build_autoconf "libpng-${LIBPNG_VERSION}"
+
+# ── libjpeg (the reference implementation; plain C, no cmake/nasm) ────
+fetch "https://www.ijg.org/files/jpegsrc.v${JPEG_VERSION}.tar.gz" jpeg.tar.gz
+tar -C "$WORK" -xzf "$WORK/jpeg.tar.gz"
+build_autoconf "jpeg-${JPEG_VERSION}"
+
+# ── giflib (no configure until 5.2.x? it has one — use it) ────────────
+fetch "https://giflib.sourceforge.net/giflib-${GIFLIB_VERSION}.tar.gz"
+build_autoconf "giflib-${GIFLIB_VERSION}"
+
+# ── libtiff (needs zlib + jpeg from the prefix) ───────────────────────
+fetch "https://download.osgeo.org/libtiff/tiff-${TIFF_VERSION}.tar.gz"
+build_autoconf "tiff-${TIFF_VERSION}" \
+  --disable-lzma --disable-zstd --disable-webp --disable-jbig
+
 # ── leptonica (static) ────────────────────────────────────────────────
 fetch "https://github.com/DanBloomberg/leptonica/releases/download/${LEPTONICA_VERSION}/leptonica-${LEPTONICA_VERSION}.tar.gz"
-tar -C "$WORK" -xzf "$WORK/leptonica-${LEPTONICA_VERSION}.tar.gz"
-cd "$WORK/leptonica-${LEPTONICA_VERSION}"
-CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib" \
-  ./configure --prefix="$PREFIX" --disable-shared --enable-static
-make -j"$NPROC"
-make install
+build_autoconf "leptonica-${LEPTONICA_VERSION}" \
+  PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
+  CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib"
 
 # ── tesseract (static, against the static leptonica) ──────────────────
 fetch "https://github.com/tesseract-ocr/tesseract/archive/refs/tags/${TESSERACT_VERSION}.tar.gz" tesseract.tar.gz
@@ -62,13 +93,12 @@ make -j"$NPROC" LDFLAGS="-all-static -static-libstdc++ -static-libgcc"
 # ── assemble the bundle ───────────────────────────────────────────────
 BUNDLE="$OUT/tesseract-${TESSERACT_VERSION}-$(uname -m)-linux"
 mkdir -p "$BUNDLE/bin" "$BUNDLE/tessdata" "$BUNDLE/LICENSES"
-# The binary's home varies by libtool mood (wrapper vs .libs); find
-# the real executable rather than assume a path.
 BIN=$(find "$WORK/tesseract-${TESSERACT_VERSION}" -type f -name tesseract -perm -u+x ! -name "*.sh" | while read -r f; do file -b "$f" | grep -q ELF && echo "$f"; done | head -1)
 [ -n "$BIN" ] || { echo "tesseract binary not found after build" >&2; find "$WORK/tesseract-${TESSERACT_VERSION}" -name "tesseract*" | head; exit 1; }
 echo "binary: $BIN"
 cp "$BIN" "$BUNDLE/bin/"
 chmod +x "$BUNDLE/bin/tesseract"
+
 # The binary must prove its independence before we ship it: not a
 # dynamic-linked artifact, and it runs. musl's ldd words its "this
 # binary has nothing to resolve" verdict differently from glibc's —
