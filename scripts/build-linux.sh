@@ -70,12 +70,15 @@ echo "binary: $BIN"
 cp "$BIN" "$BUNDLE/bin/"
 chmod +x "$BUNDLE/bin/tesseract"
 # The binary must prove its independence before we ship it: not a
-# dynamic-linked artifact, and it runs.
-if ldd "$BUNDLE/bin/tesseract" 2>&1 | grep -qi "not a dynamic executable"; then
+# dynamic-linked artifact, and it runs. musl's ldd words its "this
+# binary has nothing to resolve" verdict differently from glibc's —
+# accept both.
+LDD_OUT=$(ldd "$BUNDLE/bin/tesseract" 2>&1 || true)
+echo "$LDD_OUT"
+if echo "$LDD_OUT" | grep -qi "not a dynamic executable\|not a valid dynamic program"; then
   echo "binary is fully static"
 else
   echo "WARNING: binary is not fully static" >&2
-  ldd "$BUNDLE/bin/tesseract" || true
   exit 1
 fi
 "$BUNDLE/bin/tesseract" --version
