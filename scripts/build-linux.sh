@@ -41,7 +41,7 @@ build_autoconf() { # build_autoconf <srcdir> [extra configure args...]
 }
 
 # ── zlib (base for png and tiff) ──────────────────────────────────────
-fetch "https://zlib.net/zlib-${ZLIB_VERSION}.tar.gz"
+fetch "https://github.com/madler/zlib/releases/download/v${ZLIB_VERSION}/zlib-${ZLIB_VERSION}.tar.gz"
 cd "$WORK/zlib-${ZLIB_VERSION}"
 ./configure --static --prefix="$PREFIX"
 make -j"$NPROC"
@@ -56,8 +56,9 @@ fetch "https://www.ijg.org/files/jpegsrc.v${JPEG_VERSION}.tar.gz" jpeg.tar.gz
 tar -C "$WORK" -xzf "$WORK/jpeg.tar.gz"
 build_autoconf "jpeg-${JPEG_VERSION}"
 
-# ── giflib (no configure until 5.2.x? it has one — use it) ────────────
-fetch "https://giflib.sourceforge.net/giflib-${GIFLIB_VERSION}.tar.gz"
+# ── giflib (sourceforge's "download" endpoint redirects to a mirror) ──
+fetch "https://sourceforge.net/projects/giflib/files/giflib-${GIFLIB_VERSION}.tar.gz/download" giflib.tar.gz
+tar -C "$WORK" -xzf "$WORK/giflib.tar.gz"
 build_autoconf "giflib-${GIFLIB_VERSION}"
 
 # ── libtiff (needs zlib + jpeg from the prefix) ───────────────────────
