@@ -13,7 +13,7 @@ apk add --no-progress --no-cache \
   build-base autoconf automake libtool pkgconfig \
   zlib-static libpng-static giflib-static \
   libjpeg-turbo-static libwebp-static \
-  curl ca-certificates bash
+  curl ca-certificates bash file
 mkdir -p "$WORK" "$OUT" "$PREFIX"
 
 fetch() { # fetch <url> [name]
@@ -54,7 +54,12 @@ LDFLAGS="-static" make -j"$NPROC"
 # ── assemble the bundle ───────────────────────────────────────────────
 BUNDLE="$OUT/tesseract-${TESSERACT_VERSION}-$(uname -m)-linux"
 mkdir -p "$BUNDLE/bin" "$BUNDLE/tessdata" "$BUNDLE/LICENSES"
-cp "$WORK/tesseract-${TESSERACT_VERSION}/src/api/tesseract" "$BUNDLE/bin/"
+# The binary's home varies by libtool mood (wrapper vs .libs); find
+# the real executable rather than assume a path.
+BIN=$(find "$WORK/tesseract-${TESSERACT_VERSION}" -type f -name tesseract -perm -u+x ! -name "*.sh" | while read -r f; do file -b "$f" | grep -q ELF && echo "$f"; done | head -1)
+[ -n "$BIN" ] || { echo "tesseract binary not found after build" >&2; find "$WORK/tesseract-${TESSERACT_VERSION}" -name "tesseract*" | head; exit 1; }
+echo "binary: $BIN"
+cp "$BIN" "$BUNDLE/bin/"
 chmod +x "$BUNDLE/bin/tesseract"
 # The binary must prove its independence before we ship it: not a
 # dynamic-linked artifact, and it runs.
